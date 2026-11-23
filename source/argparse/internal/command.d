@@ -167,7 +167,20 @@ package struct Command
 
     string[] subCommandSuggestions(string prefix) const
     {
-        return filterSuggestions(subCommands.byName.keys, prefix);
+        import std.string: startsWith;
+        import std.uni: icmp;
+
+        // Subcommand names are upper-cased for lookup if they are case-insensitive, so use `displayNames`
+        // and compare case-insensitively so a prefix in any case completes to the names as declared.
+        string[] result;
+        foreach(ref info; subCommands.info)
+            foreach(name; info.displayNames)
+                if(info.caseSensitive
+                    ? name.startsWith(prefix)
+                    : name.length >= prefix.length && prefix.icmp(name[0 .. prefix.length]) == 0)
+                    result ~= name;
+
+        return result;
     }
 
 
