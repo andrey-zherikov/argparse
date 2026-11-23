@@ -6,6 +6,7 @@ import argparse.api.argument: NamedArgument, PositionalArgument, Description, Op
 import argparse.api.command: Command, Description, ShortDescription;
 import argparse.api.restriction: MutuallyExclusive;
 import argparse.api.subcommand: SubCommand, Default;
+import argparse.internal.command: Suggestion;
 import argparse.internal.commandinfo: CommandInfo;
 import argparse.internal.commandstack;
 import argparse.internal.tokenizer: Tokenizer, SubCommandToken = SubCommand;
@@ -211,6 +212,14 @@ package(argparse) struct Complete(COMMAND)
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 package(argparse) string[] completeArgs(Config config, COMMAND)(string[] args)
+{
+    import std.algorithm: map;
+    import std.array: array;
+
+    return suggestArgs!(config, COMMAND)(args).map!(_ => _.name).array;
+}
+
+private Suggestion[] suggestArgs(Config config, COMMAND)(string[] args)
 {
     COMMAND dummy;
     auto cmdStack = createCommandStack!config(dummy);

@@ -98,16 +98,26 @@ unittest
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Keep only those suggestions that start with `prefix`, or return all of them when `prefix` is empty.
-// `map!stripConst` turns `const(string)` into `string` — the suggestion providers are `const`, so
-// element types inherit constness that we need to shed to match the method's return type.
-private string[] filterSuggestions(R)(R suggestions, string prefix)
+/// Suggestion for shell completion, with what is needed to present it
+package(argparse) struct Suggestion
+{
+    enum Kind { argument, subCommand }
+
+    Kind kind;
+    string name;
+    string description;
+}
+
+private Suggestion[] suggest(Suggestion.Kind kind, const(string)[] names, string description, string prefix)
 {
     import std.string: startsWith;
 
-    // prefix may be empty
-    return suggestions.filter!(str => str.startsWith(prefix))
-        .map!((string s) => s).array;
+    // empty prefix means that we need to provide all suggestions, as every string starts with it
+    Suggestion[] res;
+    foreach(name; names)
+        if(name.startsWith(prefix))
+            res ~= Suggestion(kind, name, description);
+    return res;
 }
 
 package struct Command
@@ -160,25 +170,32 @@ package struct Command
 
 
 
-    string[] namedArgumentSuggestions(string prefix) const
+    Suggestion[] namedArgumentSuggestions(string prefix) const
     {
-        return filterSuggestions(arguments.namedArguments.filter!((ref _) => !_.hidden).map!((ref _) => _.displayNames).join, prefix);
+        Suggestion[] res;
+        foreach(ref info; arguments.namedArguments)
+            if(!info.hidden)
+                res ~= suggest(Suggestion.Kind.argument, info.displayNames, info.description.get, prefix);
+        return res;
     }
 
-    string[] subCommandSuggestions(string prefix) const
+    Suggestion[] subCommandSuggestions(string prefix) const
     {
         import std.string: startsWith;
         import std.uni: icmp;
 
         // Subcommand names are upper-cased for lookup if they are case-insensitive, so use `displayNames`
         // and compare case-insensitively so a prefix in any case completes to the names as declared.
-        string[] result;
+        Suggestion[] result;
         foreach(ref info; subCommands.info)
+        {
+            const description = info.shortDescription.isSet ? info.shortDescription.get : info.description.get;
             foreach(name; info.displayNames)
                 if(info.caseSensitive
                     ? name.startsWith(prefix)
                     : name.length >= prefix.length && prefix.icmp(name[0 .. prefix.length]) == 0)
-                    result ~= name;
+                    result ~= Suggestion(Suggestion.Kind.subCommand, name, description);
+        }
 
         return result;
     }
