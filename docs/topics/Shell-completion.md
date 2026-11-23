@@ -106,3 +106,12 @@ Argument completion is done by `complete` subcommand (it’s default one). It ac
 As a result, completer prints all available completions, one per line, assuming that it’s called according to the output
 of `init` command.
 
+With `--zsh`, each line is `<kind>\t<name>\t<description>`, where `<kind>` is either `command` (subcommand) or `option`
+(named argument), and `<description>` is the one shown in help, if any. This lets zsh show the descriptions next to the
+suggestions and, like it does for `git`, suggest options only once `-` is typed if there are subcommands to suggest.
+Suggestions are grouped by kind if zsh is configured to show groups, e.g. with:
+```shell
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%B%d%b'
+```
+

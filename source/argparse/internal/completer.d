@@ -60,7 +60,6 @@ private struct CompleteCmd
     {
         @(NamedArgument.Description("Provide completion for bash."))
         bool bash;
-        // zsh passes the words to complete as-is, so it needs no processing below
         @(NamedArgument.Description("Provide completion for zsh."))
         bool zsh;
         @(NamedArgument.Description("Provide completion for tcsh."))
@@ -77,6 +76,14 @@ private struct CompleteCmd
         import std.process: environment;
         import std.stdio: writeln;
         import std.algorithm: each;
+
+        if(zsh)
+        {
+            // zsh passes the words to complete as-is, and is able to present the suggestions
+            foreach(suggestion; suggestArgs!(config, COMMAND)(args))
+                writeln(suggestion.toZsh);
+            return;
+        }
 
         if(bash)
         {
@@ -111,6 +118,28 @@ private struct CompleteCmd
         completeArgs!(config, COMMAND)(args).each!writeln;
     }
 }
+
+/**
+ * Returns: `suggestion` as a line of the output for zsh, i.e. `<kind>\t<name>\t<description>`, where `<kind>` is either
+ * `command` or `option`. Characters that would break that format are replaced by spaces in the description.
+ */
+private string toZsh(Suggestion suggestion)
+{
+    import std.string: tr;
+
+    return (suggestion.kind == Suggestion.Kind.subCommand ? "command" : "option") ~ "\t" ~
+        suggestion.name ~ "\t" ~ suggestion.description.tr("\t\r\n", "   ");
+}
+
+unittest
+{
+    assert(Suggestion(Suggestion.Kind.subCommand, "cmd", "Do things.").toZsh == "command\tcmd\tDo things.");
+    assert(Suggestion(Suggestion.Kind.argument, "--foo", "").toZsh == "option\t--foo\t");
+    assert(Suggestion(Suggestion.Kind.argument, "--foo", "Multi\nline\twith tab").toZsh ==
+        "option\t--foo\tMulti line with tab");
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 package(argparse) struct Complete(COMMAND)
 {
@@ -181,10 +210,26 @@ package(argparse) struct Complete(COMMAND)
                 writeln("# or add this source command after compinit into your .zshrc:");
                 writeln("#       source <(", completerPath, " init --zsh", commandNameArg, ")");
                 writeln("compdef ", func, " ", commandName);
+                // Arrays aren't named `commands` and `options` as those are special parameters in zsh
                 writeln(func, "() {");
-                writeln("    local -a candidates");
-                writeln(`    candidates=(${(f)"$(`, completerPath, ` --zsh -- "${(@Q)words[2,CURRENT]}" 2>/dev/null)"})`);
-                writeln("    compadd -a candidates");
+                writeln("    local -a cmds opts");
+                writeln("    local kind name description");
+                writeln(`    while IFS=$'\t' read -r kind name description; do`);
+                writeln(`        # _describe separates names from descriptions with ':'`);
+                writeln(`        name=${name//:/\\:}`);
+                writeln(`        case $kind in`);
+                writeln(`            command) cmds+=("$name${description:+:$description}") ;;`);
+                writeln(`            option) opts+=("$name${description:+:$description}") ;;`);
+                writeln(`        esac`);
+                writeln(`    done < <(`, completerPath, ` --zsh -- "${(@Q)words[2,CURRENT]}" 2>/dev/null)`);
+                writeln(`    # Like git, suggest options only when there is no command to suggest, e.g. once '-' is typed.`);
+                writeln(`    # -O lifts the need for a '-' prefix, otherwise options of a command without subcommands`);
+                writeln(`    # would never be suggested, as there is nothing else to complete.`);
+                writeln(`    if (( $#cmds )); then`);
+                writeln(`        _describe -t commands command cmds`);
+                writeln(`    else`);
+                writeln(`        _describe -O option opts`);
+                writeln(`    fi`);
                 writeln("}");
                 writeln(`if [ "$funcstack[1]" = "`, func, `" ]; then`);
                 writeln(`    `, func, ` "$@"`);
