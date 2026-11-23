@@ -45,7 +45,20 @@ package struct CommandStack
         import std.array: array;
         import std.range: join;
 
-        return stack.map!((ref _) => _.suggestions(arg)).join.sort.uniq.array;
+        // Named arguments can come from any command in the stack, as parent commands' arguments
+        // can legitimately follow a subcommand.
+        auto suggestions_ = stack.map!((ref _) => _.namedArgumentSuggestions(arg)).join;
+
+        // Subcommands, however, can only come from the last command in the stack (plus the chain
+        // of default subcommands reachable from it), consistent with `findSubCommand`.
+        suggestions_ ~= stack.back.subCommandSuggestions(arg);
+        for(auto newStack = stack[]; newStack.back.defaultSubCommand !is null;)
+        {
+            newStack ~= newStack.back.defaultSubCommand();
+            suggestions_ ~= newStack.back.subCommandSuggestions(arg);
+        }
+
+        return suggestions_.sort.uniq.array;
     }
 
     CommandHelpInfo[] helpInfo() const
@@ -88,13 +101,10 @@ package struct CommandStack
 
     auto findSubCommand(string name)
     {
-        // Look up in comand stack
-        foreach_reverse(ref cmd; stack)
-        {
-            auto res = cmd.getSubCommand(name);
-            if(res)
-                return res;
-        }
+        // Only the last subcommand is looked up
+        if(auto res = stack.back.getSubCommand(name))
+            return res;
+
         // Look up through default subcommands
         for(auto newStack = stack[]; newStack.back.defaultSubCommand !is null;)
         {
