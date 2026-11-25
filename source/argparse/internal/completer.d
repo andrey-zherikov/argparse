@@ -81,7 +81,7 @@ private struct CompleteCmd
         {
             // zsh passes the words to complete as-is, and is able to present the suggestions
             foreach(suggestion; suggestArgs!(config, COMMAND)(args))
-                writeln(suggestion.toZsh);
+                writeln(suggestion.toTabSeparated);
             return;
         }
 
@@ -120,10 +120,11 @@ private struct CompleteCmd
 }
 
 /**
- * Returns: `suggestion` as a line of the output for zsh, i.e. `<kind>\t<name>\t<description>`, where `<kind>` is either
- * `command` or `option`. Characters that would break that format are replaced by spaces in the description.
+ * Returns: `suggestion` as a line of the output for shells that present descriptions, i.e.
+ * `<kind>\t<name>\t<description>`, where `<kind>` is either `command` or `option`. Characters that would break that
+ * format are replaced by spaces in the description.
  */
-private string toZsh(Suggestion suggestion)
+private string toTabSeparated(Suggestion suggestion)
 {
     import std.string: tr;
 
@@ -133,9 +134,9 @@ private string toZsh(Suggestion suggestion)
 
 unittest
 {
-    assert(Suggestion(Suggestion.Kind.subCommand, "cmd", "Do things.").toZsh == "command\tcmd\tDo things.");
-    assert(Suggestion(Suggestion.Kind.argument, "--foo", "").toZsh == "option\t--foo\t");
-    assert(Suggestion(Suggestion.Kind.argument, "--foo", "Multi\nline\twith tab").toZsh ==
+    assert(Suggestion(Suggestion.Kind.subCommand, "cmd", "Do things.").toTabSeparated == "command\tcmd\tDo things.");
+    assert(Suggestion(Suggestion.Kind.argument, "--foo", "").toTabSeparated == "option\t--foo\t");
+    assert(Suggestion(Suggestion.Kind.argument, "--foo", "Multi\nline\twith tab").toTabSeparated ==
         "option\t--foo\tMulti line with tab");
 }
 
