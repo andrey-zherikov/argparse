@@ -629,6 +629,7 @@ unittest
     assert(!CLI!T.complete(["init","--zsh"]));
     assert(!CLI!T.complete(["init","--tcsh"]));
     assert(!CLI!T.complete(["init","--fish"]));
+    assert(!CLI!T.complete(["init","--powershell"]));
 
     assert(CLI!T.complete(["init","--unknown"]));
 
@@ -650,6 +651,7 @@ unittest
 
         environment["COMMAND_LINE"] = "mytool c";
         assert(!CLI!T.complete(["--fish","--","c"]));
+        assert(!CLI!T.complete(["--powershell","--","c"]));
 
         environment.remove("COMMAND_LINE");
     }

@@ -66,6 +66,8 @@ private struct CompleteCmd
         bool tcsh;
         @(NamedArgument.Description("Provide completion for fish."))
         bool fish;
+        @(NamedArgument.Description("Provide completion for PowerShell."))
+        bool powershell;
     }
 
     @(PositionalArgument(0).Optional)
@@ -106,16 +108,21 @@ private struct CompleteCmd
             if(cmdLine.length > 0 && cmdLine[$-1] == ' ')
                 args ~= "";
         }
-        else if(tcsh || fish)
+        else if(tcsh || fish || powershell)
         {
             // COMMAND_LINE environment variable contains current command line so if it ends with space ' ' then we
-            // should provide all available arguments. To do so, we add an empty argument
+            // should provide all available arguments. To do so, we add an empty argument.
+            // PowerShell can't pass that argument itself: Windows PowerShell drops empty arguments of native commands.
             auto cmdLine = environment.get("COMMAND_LINE", "");
             if(cmdLine.length > 0 && cmdLine[$-1] == ' ')
                 args ~= "";
         }
 
-        completeArgs!(config, COMMAND)(args).each!writeln;
+        if(powershell)
+            foreach(suggestion; suggestArgs!(config, COMMAND)(args))
+                writeln(suggestion.toTabSeparated);
+        else
+            completeArgs!(config, COMMAND)(args).each!writeln;
     }
 }
 
@@ -160,6 +167,8 @@ package(argparse) struct Complete(COMMAND)
             bool tcsh;
             @(NamedArgument.Description("Provide completion for fish."))
             bool fish;
+            @(NamedArgument.Description("Provide completion for PowerShell."))
+            bool powershell;
         }
 
         @(NamedArgument.Description("Path to completer. Default value: path to this executable."))
@@ -172,7 +181,9 @@ package(argparse) struct Complete(COMMAND)
         {
             import std.stdio: writeln;
 
-            if(completerPath.length == 0)
+            // The default completer is a path, while a given one may be a command with arguments
+            const defaultCompleter = completerPath.length == 0;
+            if(defaultCompleter)
             {
                 import std.file: thisExePath;
                 completerPath = thisExePath();
@@ -235,6 +246,38 @@ package(argparse) struct Complete(COMMAND)
                 writeln(`if [ "$funcstack[1]" = "`, func, `" ]; then`);
                 writeln(`    `, func, ` "$@"`);
                 writeln("fi");
+            }
+            else if(powershell)
+            {
+                import std.array: replace;
+
+                // Like for other shells, a given completer is used as-is, so it can have arguments. The default one is
+                // quoted as it is a path, which may contain spaces, especially on Windows. Nothing is expanded in
+                // single-quoted strings, where a single quote is escaped by doubling it.
+                const completer = defaultCompleter ? "'" ~ completerPath.replace("'", "''") ~ "'" : completerPath;
+                writeln("# Add this line into your PowerShell profile ($PROFILE):");
+                writeln("#       & ", completer, " init --powershell", commandNameArg, " | Out-String | Invoke-Expression");
+                writeln("Register-ArgumentCompleter -Native -CommandName '", commandName.replace("'", "''"), "' -ScriptBlock {");
+                writeln("    param($wordToComplete, $commandAst, $cursorPosition)");
+                writeln("    # Words up to the cursor, without the command name, and without quotes around strings");
+                writeln("    $words = @($commandAst.CommandElements | Select-Object -Skip 1 |");
+                writeln("        Where-Object { $_.Extent.StartOffset -lt $cursorPosition } |");
+                writeln("        ForEach-Object { if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $_.Value } else { $_.Extent.Text } })");
+                writeln("    # The extent of the command doesn't include trailing spaces, so it is padded up to the cursor");
+                writeln("    $length = $cursorPosition - $commandAst.Extent.StartOffset");
+                writeln("    $env:COMMAND_LINE = $commandAst.Extent.Text.PadRight($length).Substring(0, $length)");
+                writeln("    try {");
+                writeln("        & ", completer, " --powershell -- @words 2>$null | ForEach-Object {");
+                writeln("            $kind, $name, $description = $_ -split \"`t\", 3");
+                writeln("            # The tooltip can't be empty");
+                writeln("            [System.Management.Automation.CompletionResult]::new($name, $name,");
+                writeln("                $(if ($kind -eq 'option') { 'ParameterName' } else { 'ParameterValue' }),");
+                writeln("                $(if ($description) { $description } else { $name }))");
+                writeln("        }");
+                writeln("    } finally {");
+                writeln("        Remove-Item Env:COMMAND_LINE");
+                writeln("    }");
+                writeln("}");
             }
             else if(tcsh)
                 {
