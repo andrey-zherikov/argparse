@@ -654,6 +654,54 @@ unittest
 
 unittest
 {
+    import std.algorithm: filter, startsWith;
+    import std.conv: to;
+
+    // Completion must suggest only those subcommands that the parser accepts at that position
+    void checkSuggestedSubCommands(T)(string[] args)
+    {
+        foreach(name; CLI!T.completeArgs(args ~ "").filter!(_ => !_.startsWith("-")))
+        {
+            T t;
+            string[] unrecognizedArgs;
+            assert(CLI!T.parseKnownArgs(t, args ~ name, unrecognizedArgs));
+            assert(unrecognizedArgs.length == 0, "Suggested subcommand is not accepted: "~(args ~ name).to!string);
+        }
+    }
+
+    struct T
+    {
+        struct sub1 {}
+        struct sub2 {}
+        struct cmd1
+        {
+            string foo;
+            SubCommand!(sub1, sub2) sub;
+        }
+        struct cmd2 {}
+
+        SubCommand!(cmd1, cmd2) cmd;
+    }
+
+    checkSuggestedSubCommands!T([]);
+    checkSuggestedSubCommands!T(["cmd1"]);
+    checkSuggestedSubCommands!T(["cmd1","sub1"]);
+
+    struct D
+    {
+        struct cmd1 { string foo; }
+        struct cmd2 {}
+
+        SubCommand!(Default!cmd1, cmd2) cmd;
+    }
+
+    checkSuggestedSubCommands!D([]);
+    checkSuggestedSubCommands!D(["--foo","FOO"]);
+    checkSuggestedSubCommands!D(["cmd1"]);
+}
+
+unittest
+{
     struct T
     {
         @(NamedArgument.NumberOfValues(1,3))
