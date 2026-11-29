@@ -98,6 +98,18 @@ unittest
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Keep only those suggestions that start with `prefix`, or return all of them when `prefix` is empty.
+// `map!stripConst` turns `const(string)` into `string` — the suggestion providers are `const`, so
+// element types inherit constness that we need to shed to match the method's return type.
+private string[] filterSuggestions(R)(R suggestions, string prefix)
+{
+    import std.string: startsWith;
+
+    // prefix may be empty
+    return suggestions.filter!(str => str.startsWith(prefix))
+        .map!((string s) => s).array;
+}
+
 package struct Command
 {
     alias Parse = Result delegate(const Command[] cmdStack,ref RawParam param);
@@ -148,16 +160,14 @@ package struct Command
 
 
 
-    string[] suggestions(string prefix) const
+    string[] namedArgumentSuggestions(string prefix) const
     {
-        import std.range: chain;
-        import std.string: startsWith;
+        return filterSuggestions(arguments.namedArguments.filter!((ref _) => !_.hidden).map!((ref _) => _.displayNames).join, prefix);
+    }
 
-        // suggestions are names of all arguments and subcommands
-        auto suggestions_ = chain(arguments.namedArguments.filter!((ref _) => !_.hidden).map!((ref _) => _.displayNames).join, subCommands.byName.keys);
-
-        // empty prefix means that we need to provide all suggestions, otherwise they are filtered
-        return prefix == "" ? suggestions_.array : suggestions_.filter!(_ => _.startsWith(prefix)).array;
+    string[] subCommandSuggestions(string prefix) const
+    {
+        return filterSuggestions(subCommands.byName.keys, prefix);
     }
 
 

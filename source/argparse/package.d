@@ -619,7 +619,10 @@ unittest
     assert(CLI!T.completeArgs(["-a"]) == ["-a"]);
     assert(CLI!T.completeArgs(["c"]) == ["cmd1","cmd2"]);
     assert(CLI!T.completeArgs(["cmd1"]) == ["cmd1"]);
-    assert(CLI!T.completeArgs(["cmd1",""]) == ["--apple","--bar","--baz","--foo","--help","-a","-b","-h","-s","cmd1","cmd2"]);
+    // cmd1 has no subcommands of its own, and T's cmd1/cmd2 are no longer offered once a
+    // subcommand is selected (they would be rejected if typed, per `fix(parser): Don't let
+    // parent subcommands replace the selected one`).
+    assert(CLI!T.completeArgs(["cmd1",""]) == ["--apple","--bar","--baz","--foo","--help","-a","-b","-h","-s"]);
     assert(CLI!T.completeArgs(["-a","val-a",""]) == ["--apple","--help","-a","-b","-h","-s","cmd1","cmd2"]);
 
     assert(!CLI!T.complete(["init","--bash","--commandName","mytool"]));
