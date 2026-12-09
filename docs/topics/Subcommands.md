@@ -23,6 +23,15 @@ arguments in a struct that represents the whole program:
 
 <code-block src="code_snippets/subcommands_common_args.d" lang="c++"/>
 
+## Subcommands of parent commands
+
+Once a subcommand is selected in the command line, it can't be replaced by another one: only subcommands of the selected
+subcommand are recognized after it. Names of subcommands of its parent commands are treated as regular values - they are
+consumed by an argument that still accepts values, otherwise they are reported as unrecognized arguments. Named arguments
+of parent commands are still recognized after a subcommand (see [above](#subcommands-with-shared-common-arguments)):
+
+<code-block src="code_snippets/subcommands_parent.d" lang="c++"/>
+
 ## Subcommand name and aliases
 
 Using type name as a subcommand name in command line might not be convenient, moreover, the same subcommand might have
@@ -55,6 +64,10 @@ Default subcommand is one that is selected when user does not specify any subcom
 To mark a subcommand as default, use `Default` template:
 
 <code-block src="code_snippets/subcommands_default.d" lang="c++"/>
+
+Default subcommand is also selected when the command line contains any of its arguments or subcommands. From that point
+on it is the same as a subcommand that is specified explicitly: other subcommands of the parent command, as well as the
+name of the default subcommand itself, are not recognized anymore (see [above](#subcommands-of-parent-commands)).
 
 Default subcommand is marked with `(default)` next to its name in *Available commands* section on help screen of the
 parent command:
