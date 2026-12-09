@@ -44,6 +44,11 @@ For example, if there are `--foo`, `--bar` and `--baz` arguments available, then
 - Completion for `args=[""]` will be `["--foo", "--bar", "--baz"]`.
 - Completion for `args=["--b"]` will be `["--bar", "--baz"]`.
 
+Named arguments are suggested from the top-level command and all selected subcommands, but subcommands are suggested
+only from the last selected one (or from the top-level command if none is selected yet), including subcommands of its
+default subcommand. This matches what is accepted at that position in the command line - see
+[Subcommands](Subcommands.md#subcommands-of-parent-commands) for details.
+
 ## Using the completer
 
 Completer that is provided by `argparse` supports the following shells:
