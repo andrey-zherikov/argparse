@@ -60,6 +60,16 @@ auto ref Hidden(T)(auto ref ArgumentUDA!T uda, bool hide = true)
     return uda;
 }
 
+/**
+ * Controls whether a boolean flag can be negated with `--no-<name>`.
+ * By default ,any `bool` and `function(bool)` member can be negatable.
+ */
+auto ref Negatable(T)(auto ref ArgumentUDA!T uda, bool negatable = true)
+{
+    uda.info.negatable = negatable;
+    return uda;
+}
+
 auto ref Placeholder(T)(auto ref ArgumentUDA!T uda, string value)
 {
     uda.info.placeholder = value;
@@ -142,6 +152,14 @@ unittest
 
     arg = arg.Description(() => "qwer").Placeholder("text");
     assert(arg.info.description.get == "qwer");
+
+    assert(arg.info.negatable.isNull);
+
+    arg = arg.Negatable;
+    assert(arg.info.negatable == true);
+
+    arg = arg.Negatable(false);
+    assert(arg.info.negatable == false);
 
     assert(arg.info.printDefaultValue.isNull);
     assert(arg.info.defaultValue is null);

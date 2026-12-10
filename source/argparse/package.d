@@ -230,6 +230,57 @@ unittest
 {
     struct T
     {
+        @NamedArgument("no-color")
+        bool noColor;
+
+        @(NamedArgument.Negatable(false))
+        bool force;
+
+        @NamedArgument
+        bool verbose;
+
+        @NamedArgument("version")
+        void showVersion() { versionShown = true; }
+
+        bool versionShown;
+    }
+
+    auto test(string[] args)
+    {
+        T t;
+        assert(CLI!T.parseArgs(t, args));
+        return t;
+    }
+
+    assert(test(["--no-color"]).noColor);
+    assert(!test(["--no-color", "--no-no-color"]).noColor);
+    assert(!test(["--verbose", "--no-verbose"]).verbose);
+    assert(test(["--version"]).versionShown);
+
+    foreach(arg; ["--no-force", "--no-version"])
+    {
+        T t;
+        assert(CLI!T.parseArgs(t, [arg]).isError("Unrecognized arguments", arg));
+        assert(!t.versionShown);
+    }
+}
+
+unittest
+{
+    struct T
+    {
+        @(NamedArgument.Negatable)
+        void f() {}
+    }
+
+    T t;
+    assert(!__traits(compiles, CLI!T.parseArgs(t, [])));
+}
+
+unittest
+{
+    struct T
+    {
         @NamedArgument("b","boo")
         bool b;
     }

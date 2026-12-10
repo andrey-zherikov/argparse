@@ -203,7 +203,7 @@ public class DefaultHelpPrinter : HelpPrinter
         if(value.length > 0)
             value = " " ~ value; // prepend with space
 
-        auto noPrefix = helpInfo.booleanFlag ? "[no-]" : "";
+        auto noPrefix = helpInfo.negatable ? "[no-]" : "";
 
         auto nameValues = chain(
             helpInfo.shortNames.map!(_ => style.argumentName(config.shortNamePrefix ~ _) ~ value),
@@ -522,7 +522,8 @@ unittest
                 longNames: ["foo"],
                 placeholder: "v",
                 optionalValue: true,
-                booleanFlag: true),
+                booleanFlag: true,
+                negatable: true),
             usageString);
     }
 

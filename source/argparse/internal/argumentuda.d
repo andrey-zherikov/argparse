@@ -49,6 +49,7 @@ package(argparse) struct ArgumentUDA(ValueParser)
         if(newInfo.maxValuesCount.isNull()) newInfo.maxValuesCount = uda.info.maxValuesCount;
         if(newInfo.printDefaultValue.isNull()) newInfo.printDefaultValue = uda.info.printDefaultValue;
         if(newInfo.defaultValue is null) newInfo.defaultValue = uda.info.defaultValue;
+        if(newInfo.negatable.isNull()) newInfo.negatable = uda.info.negatable;
 
         auto newValueParser = valueParser.addDefaults(uda.valueParser);
 
@@ -90,6 +91,7 @@ unittest
     arg1.info.maxValuesCount = 3;
     arg1.info.printDefaultValue = true;
     arg1.info.defaultValue = () => Nullable!string("def1");
+    arg1.info.negatable = true;
 
     ArgumentUDA!(S!"foo2") arg2;
     arg2.info.shortNames = ["a2","b2"];
@@ -102,6 +104,7 @@ unittest
     arg2.info.maxValuesCount = 30;
     arg2.info.printDefaultValue = false;
     arg2.info.defaultValue = () => Nullable!string("def2");
+    arg2.info.negatable = false;
 
     {
         // values shouldn't be changed
@@ -115,6 +118,7 @@ unittest
         assert(res.info.maxValuesCount == 3);
         assert(res.info.printDefaultValue == true);
         assert(res.info.defaultValue() == "def1");
+        assert(res.info.negatable == true);
         assert(res.valueParser.str == "foo1");
     }
 
@@ -129,6 +133,7 @@ unittest
         assert(res.info.maxValuesCount == 3);
         assert(res.info.printDefaultValue == true);
         assert(res.info.defaultValue() == "def1");
+        assert(res.info.negatable == true);
         assert(res.valueParser.str == "foo1");
     }
 }

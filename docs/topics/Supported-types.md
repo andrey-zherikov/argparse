@@ -27,7 +27,16 @@ negation (i.e., `--no-flag`):
 | `true`,`yes`,`y` | true   |
 | `false`,`no`,`n` | false  |
 
-Data types that are considered as boolean flags are regular `bool` and a function accepting boolean parameter `... flag(bool)`.
+Data types that are considered as boolean flags are regular `bool`, a function accepting boolean parameter
+`... flag(bool)` and a function without parameters `... flag()`.
+
+### Negation
+
+Negation with `no-` prefix is available for `bool` and `... flag(bool)` members. A function without parameters can't
+be negated because it has no way to receive the `false` value.
+
+Use [`Negatable`](PositionalNamedArgument.md#negatable) UDA to disable negation, for example for a name that already
+starts with `no-`.
 
 ## Numbers and strings
 
@@ -89,7 +98,7 @@ command line.
 
 `argparse` supports the following function signatures (return value is ignored, if any):
 
-- `... func()` - argument is treated as a boolean flag.
+- `... func()` - argument is treated as a boolean flag that [can't be negated](#negation).
 
 - `... func(string)` - argument has exactly one value. The value specified in command line is provided into `string` parameter.
 

@@ -175,7 +175,7 @@ private Token getNextToken(const ref Config config, ref string[] args,
         // cases (from higher to lower priority):
         //  --foo=val    => --foo val
         //  --abc ...    => --abc ...
-        //  --no-abc     => --abc false       < only for boolean flags
+        //  --no-abc     => --abc false       < only for negatable boolean flags
 
         // Look for assign character
         immutable idxAssignChar = config.assignChar == char.init ? -1 : arg0.indexOf(config.assignChar);
@@ -216,10 +216,10 @@ private Token getNextToken(const ref Config config, ref string[] args,
                 // It is a boolean flag specified as "--no-<arg>"
                 auto res = findShortNamedArg(argName[3..$]);    // remove "no-" prefix
 
-                if(!res.arg || !res.arg.info.isBooleanFlag)
-                res = findLongNamedArg(argName[3..$]);    // remove "no-" prefix
+                if(!res.arg || !res.arg.info.negatable.get)
+                    res = findLongNamedArg(argName[3..$]);    // remove "no-" prefix
 
-                if(res.arg && res.arg.info.isBooleanFlag)
+                if(res.arg && res.arg.info.negatable.get)
                 {
                     args.popFront;
                     return createArgument(arg0, ["false"], res);

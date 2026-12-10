@@ -23,6 +23,7 @@ public struct ArgumentHelpInfo
     bool positional;
     bool hidden;
     bool booleanFlag;
+    bool negatable;   // long names can be negated with "no-" prefix
 }
 
 public struct ArgumentGroupHelpInfo
