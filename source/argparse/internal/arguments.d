@@ -37,6 +37,9 @@ package(argparse) struct ArgumentInfo
     bool isBooleanFlag = false;
     bool positional;
 
+    // Whether `--no-<name>` is accepted. It's set by the user and resolved by `finalize`
+    Nullable!bool negatable;
+
     // `printDefaultValue` is consumed by `getMemberArgumentUDA` that translates it into `defaultValue`
     Nullable!bool printDefaultValue;
     Nullable!string function() defaultValue;
@@ -55,6 +58,7 @@ package(argparse) struct ArgumentInfo
             positional: positional,
             hidden: hidden,
             booleanFlag: isBooleanFlag,
+            negatable: negatable.get,
         );
     }
 
@@ -134,6 +138,7 @@ unittest
     ArgumentInfo info;
     info.minValuesCount = 0;
     info.maxValuesCount = 1;
+    info.negatable = false;
 
     assert(info.helpInfo.defaultValue.isNull);
 
@@ -154,6 +159,7 @@ package ArgumentInfo finalize(MEMBERTYPE)(ArgumentInfo info, const Config config
     import std.range: chain;
 
     info.isBooleanFlag = isBooleanFlag!MEMBERTYPE;
+    info.negatable = info.negatable.get(canBeNegated!MEMBERTYPE);
 
     if(info.namesToSplit.length > 0)
     {
@@ -226,6 +232,7 @@ unittest
 
     auto res = createInfo().finalize!int(Config.init, "default_name");
     assert(!res.isBooleanFlag);
+    assert(!res.negatable.get);
     assert(res.shortNames == []);
     assert(res.longNames == ["default_name"]);
     assert(res.displayNames == ["default_name"]);
@@ -233,6 +240,7 @@ unittest
 
     res = createInfo().finalize!int(Config.init, "i");
     assert(!res.isBooleanFlag);
+    assert(!res.negatable.get);
     assert(res.shortNames == ["i"]);
     assert(res.longNames == []);
     assert(res.displayNames == ["i"]);
@@ -257,6 +265,7 @@ unittest
     {{
         auto res = createInfo().finalize!T(Config.init, "default_name");
         assert(res.isBooleanFlag);
+        assert(res.negatable.get);
         assert(res.shortNames == []);
         assert(res.longNames == ["default_name"]);
         assert(res.displayNames == ["--default_name"]);
@@ -264,10 +273,21 @@ unittest
 
         res = createInfo().finalize!T(Config.init, "b");
         assert(res.isBooleanFlag);
+        assert(res.negatable.get);
         assert(res.shortNames == ["b"]);
         assert(res.longNames == []);
         assert(res.displayNames == ["-b"]);
         assert(res.placeholder == "B");
+    }}
+    static foreach (T; AliasSeq!(void function(), void delegate(), Result function(), Result delegate()))
+    {{
+        auto res = createInfo().finalize!T(Config.init, "default_name");
+        assert(res.isBooleanFlag);
+        assert(!res.negatable.get);
+
+        res = createInfo().finalize!T(Config.init, "b");
+        assert(res.isBooleanFlag);
+        assert(!res.negatable.get);
     }}
 
     auto res = createInfo("myvalue").finalize!bool(Config.init, "default_name");
@@ -297,6 +317,7 @@ unittest
 
     auto res = createInfo().finalize!bool(config, "default_name");
     assert(res.isBooleanFlag);
+    assert(res.negatable.get);
     assert(res.shortNames == []);
     assert(res.longNames == ["DEFAULT_NAME"]);
     assert(res.displayNames == ["--default_name"]);
@@ -304,6 +325,7 @@ unittest
 
     res = createInfo().finalize!bool(config, "b");
     assert(res.isBooleanFlag);
+    assert(res.negatable.get);
     assert(res.shortNames == ["B"]);
     assert(res.longNames == []);
     assert(res.displayNames == ["-b"]);

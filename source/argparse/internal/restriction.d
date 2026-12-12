@@ -76,6 +76,7 @@ unittest
         res.minValuesCount = 1;
         res.maxValuesCount = 1;
         res.required = true;
+        res.negatable = false;
         return res;
     }
 

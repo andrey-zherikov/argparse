@@ -140,6 +140,10 @@ package auto getMemberArgumentUDA(TYPE, string symbol)(const Config config)
     else
         enum initUDA = memberUDA.addTypeDefaults!MemberType;
 
+    static if(initUDA.info.negatable.get(false))
+        static assert(canBeNegated!MemberType,
+            "Member "~TYPE.stringof~"."~symbol~" can't be negatable: it doesn't accept a boolean value");
+
     auto result = initUDA;
 
     result.info = result.info.finalize!MemberType(config, symbol);

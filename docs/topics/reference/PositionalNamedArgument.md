@@ -96,6 +96,27 @@ struct my_command
 }
 ```
 
+### Negatable
+
+`Negatable` controls whether a boolean flag can be negated with `no-` prefix (for example, `--no-color`). Negation is
+enabled by default for `bool` and `... func(bool)` members only. Disabled negation also removes `[no-]` from the help screen.
+
+**Signature**
+
+```c++
+Negatable(bool negatable = true)
+```
+
+**Parameters**
+
+- `negatable`
+
+  If `true` then argument accepts `no-` prefix.
+
+**Usage example**
+
+<code-block src="code_snippets/negatable.d" lang="c++"/>
+
 ### Placeholder
 
 `Placeholder` provides custom text that is used to indicate the value of the argument in help message.
