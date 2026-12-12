@@ -680,6 +680,7 @@ unittest
     assert(!CLI!T.complete(["init","--zsh"]));
     assert(!CLI!T.complete(["init","--tcsh"]));
     assert(!CLI!T.complete(["init","--fish"]));
+    assert(!CLI!T.complete(["init","--powershell"]));
 
     assert(CLI!T.complete(["init","--unknown"]));
 
@@ -701,6 +702,7 @@ unittest
 
         environment["COMMAND_LINE"] = "mytool c";
         assert(!CLI!T.complete(["--fish","--","c"]));
+        assert(!CLI!T.complete(["--powershell","--","c"]));
 
         environment.remove("COMMAND_LINE");
     }
@@ -752,6 +754,34 @@ unittest
     checkSuggestedSubCommands!D([]);
     checkSuggestedSubCommands!D(["--foo","FOO"]);
     checkSuggestedSubCommands!D(["cmd1"]);
+}
+
+unittest
+{
+    struct T
+    {
+        struct cmd1 {}
+        @(Command("Cmd2")) struct cmd2 {}
+
+        SubCommand!(cmd1, cmd2) cmd;
+    }
+
+    enum Config config = { caseSensitiveSubCommand: false };
+
+    // The parser accepts subcommands in any case...
+    {
+        T t;
+        assert(CLI!(config, T).parseArgs(t, ["CMD1"]));
+        assert(CLI!(config, T).parseArgs(t, ["cmd2"]));
+    }
+
+    assert(CLI!(config, T).completeArgs([""]) == ["--help","-h","Cmd2","cmd1"]);
+
+    // ...so a prefix in any case must complete to the names as they are declared
+    assert(CLI!(config, T).completeArgs(["c"])    == ["Cmd2","cmd1"]);
+    assert(CLI!(config, T).completeArgs(["C"])    == ["Cmd2","cmd1"]);
+    assert(CLI!(config, T).completeArgs(["CMD"])  == ["Cmd2","cmd1"]);
+    assert(CLI!(config, T).completeArgs(["cMd1"]) == ["cmd1"]);
 }
 
 unittest

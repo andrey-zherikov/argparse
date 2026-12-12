@@ -39,7 +39,7 @@ package struct CommandStack
         stack ~= cmd;
     }
 
-    string[] getSuggestions(string arg) const
+    Suggestion[] getSuggestions(string arg) const
     {
         import std.algorithm: map, sort, uniq;
         import std.array: array;
@@ -58,7 +58,7 @@ package struct CommandStack
             suggestions_ ~= newStack.back.subCommandSuggestions(arg);
         }
 
-        return suggestions_.sort.uniq.array;
+        return suggestions_.sort!((a, b) => a.name < b.name).uniq!((a, b) => a.name == b.name).array;
     }
 
     CommandHelpInfo[] helpInfo() const

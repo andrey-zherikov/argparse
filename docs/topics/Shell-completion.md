@@ -56,6 +56,7 @@ Completer that is provided by `argparse` supports the following shells:
 - zsh
 - tcsh
 - fish
+- PowerShell
 
 Its usage consists of two steps: completion setup and completing of the command line. Both are implemented as
 subcommands (`init` and `complete` accordingly).
@@ -68,10 +69,11 @@ accepts the following arguments (you can get them by running `<completer> init -
 - `--zsh`: provide completion for zsh.
 - `--tcsh`: provide completion for tcsh.
 - `--fish`: provide completion for fish.
+- `--powershell`: provide completion for PowerShell.
 - `--completerPath <path>`: path to completer. By default, the path to itself is used.
 - `--commandName <name>`: command name that should be completed. By default, the first name of your main command is used.
 
-Either `--bash`, `--zsh`, `--tcsh` or `--fish` is expected.
+Either `--bash`, `--zsh`, `--tcsh`, `--fish` or `--powershell` is expected.
 
 As a result, completer prints the script to setup completion for requested shell into standard output (`stdout`)
 which should be executed. To make this more streamlined, you can execute the output inside the current shell or to do
@@ -92,6 +94,14 @@ the user's shell configuration, which makes it the preferred way for packagers:
 <completer> init --zsh > /path/to/site-functions/_mytool
 ```
 
+For PowerShell, the output registers an argument completer, so it should be evaluated in the PowerShell profile
+(`$PROFILE`):
+```powershell
+& /path/to/completer init --powershell | Out-String | Invoke-Expression
+```
+Note that Windows PowerShell 5.1 doesn't call argument completers for words that start with a single `-`, so short
+options can't be completed there.
+
 Recommended workflow is to install completer into a system according to your installation policy and update shell
 initialization/config file to source the output of `init` command.
 
@@ -102,7 +112,19 @@ Argument completion is done by `complete` subcommand (it’s default one). It ac
 - `--zsh`: provide completion for zsh.
 - `--tcsh`: provide completion for tcsh.
 - `--fish`: provide completion for fish.
+- `--powershell`: provide completion for PowerShell.
 
 As a result, completer prints all available completions, one per line, assuming that it’s called according to the output
 of `init` command.
+
+With `--zsh` and `--powershell`, each line is `<kind>\t<name>\t<description>`, where `<kind>` is either `command`
+(subcommand) or `option` (named argument), and `<description>` is the one shown in help, if any. This lets zsh show the
+descriptions next to the suggestions and, like it does for `git`, suggest options only once `-` is typed if there are
+subcommands to suggest.
+Suggestions are grouped by kind if zsh is configured to show groups, e.g. with:
+```shell
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%B%d%b'
+```
+PowerShell shows the descriptions as tooltips, e.g. in the menu of PSReadLine's `MenuComplete`.
 
