@@ -758,6 +758,65 @@ unittest
 {
     struct T
     {
+        struct cmd1 {}
+        @(Command("Cmd2")) struct cmd2 {}
+
+        SubCommand!(cmd1, cmd2) cmd;
+    }
+
+    enum Config config = { caseSensitiveSubCommand: false };
+
+    // The parser accepts subcommands in any case...
+    {
+        T t;
+        assert(CLI!(config, T).parseArgs(t, ["CMD1"]));
+        assert(CLI!(config, T).parseArgs(t, ["cmd2"]));
+    }
+
+    // Names are suggested as they are declared when nothing is typed yet...
+    assert(CLI!(config, T).completeArgs([""]) == ["--help","-h","Cmd2","cmd1"]);
+
+    // ...otherwise a prefix in any case completes to what was typed followed by the rest of the declared name,
+    // so that shells that filter suggestions by the typed word (zsh, tcsh, fish) keep all of them
+    assert(CLI!(config, T).completeArgs(["c"])    == ["cmd1","cmd2"]);
+    assert(CLI!(config, T).completeArgs(["C"])    == ["Cmd1","Cmd2"]);
+    assert(CLI!(config, T).completeArgs(["CMD"])  == ["CMD1","CMD2"]);
+    assert(CLI!(config, T).completeArgs(["cMd1"]) == ["cMd1"]);
+}
+
+unittest
+{
+    // Subcommand names with letters whose upper-case form has a different length in UTF-8
+    struct T
+    {
+        @(Command("ⱥcmd"))   struct cmd1 {}
+        @(Command("ſtart"))  struct cmd2 {}
+        @(Command("straße")) struct cmd3 {}
+
+        SubCommand!(cmd1, cmd2, cmd3) cmd;
+    }
+
+    enum Config config = { caseSensitiveSubCommand: false };
+
+    // Prefixes are matched the same way the parser matches names
+    assert(CLI!(config, T).completeArgs(["Ⱥ"])      == ["Ⱥcmd"]);
+    assert(CLI!(config, T).completeArgs(["S"])      == ["Start","Straße"]);
+    assert(CLI!(config, T).completeArgs(["STRASS"]) == ["STRASSe"]);
+    // "STRAS" ends in the middle of "SS" (upper-cased "ß"), so the declared name is suggested
+    assert(CLI!(config, T).completeArgs(["STRAS"])  == ["straße"]);
+
+    // The parser accepts all of the suggestions
+    foreach(arg; ["Ⱥcmd","Start","Straße","STRASSe","straße"])
+    {
+        T t;
+        assert(CLI!(config, T).parseArgs(t, [arg]), arg);
+    }
+}
+
+unittest
+{
+    struct T
+    {
         @(NamedArgument.NumberOfValues(1,3))
         int[] a;
         @(NamedArgument.NumberOfValues(2))

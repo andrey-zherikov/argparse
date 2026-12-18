@@ -167,7 +167,43 @@ package struct Command
 
     string[] subCommandSuggestions(string prefix) const
     {
-        return filterSuggestions(subCommands.byName.keys, prefix);
+        import std.string: startsWith;
+        import std.uni: toUpper;
+
+        // Match the same way `SubCommands.find` does: case-insensitive names are stored upper-cased in `names`
+        // (in the same order as `displayNames`), so compare them against the upper-cased prefix.
+        string[] result;
+        foreach(ref info; subCommands.info)
+        {
+            const lookupPrefix = info.caseSensitive ? prefix : prefix.toUpper;
+
+            foreach(i, name; info.names)
+                if(name.startsWith(lookupPrefix))
+                    result ~= info.caseSensitive ? info.displayNames[i] : completeTypedPrefix(prefix, lookupPrefix.length, info.displayNames[i]);
+        }
+
+        return result;
+    }
+
+    // Returns what the user typed (`prefix`) followed by the rest of the declared name, so that shells that filter
+    // completions by the typed word don't drop the candidate. `upperPrefixLength` is the length of `prefix.toUpper`.
+    // If no leading part of `declaredName` upper-cases to exactly `upperPrefixLength` code units (e.g. the prefix
+    // ends in the middle of the upper-cased form of `ß`, which is `SS`), the declared name is returned as is.
+    private static string completeTypedPrefix(string prefix, size_t upperPrefixLength, string declaredName)
+    {
+        import std.uni: toUpper;
+        import std.utf: stride;
+
+        size_t upperLength = 0;
+        size_t pos = 0;
+        while(upperLength < upperPrefixLength && pos < declaredName.length)
+        {
+            const next = pos + declaredName.stride(pos);
+            upperLength += declaredName[pos .. next].toUpper.length;
+            pos = next;
+        }
+
+        return upperLength == upperPrefixLength ? prefix ~ declaredName[pos .. $] : declaredName;
     }
 
 
