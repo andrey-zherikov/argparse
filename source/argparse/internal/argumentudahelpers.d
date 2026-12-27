@@ -157,14 +157,15 @@ package auto getMemberArgumentUDA(TYPE, string symbol)(const Config config)
     enum printDefaultValue = initUDA.info.printDefaultValue.get(
         !initUDA.info.required && (is(MemberType == enum) || hasDefaultValue!(TYPE, symbol)));
 
-    static if(printDefaultValue)
+    // The default value is formatted here only if it's not set through PrintDefaultValueInHelp with a function.
+    // Otherwise, the function is used as is and the member's initializer is not required to be formatted
+    static if(printDefaultValue && initUDA.info.defaultValue is null)
     {
         static assert(__traits(compiles, defaultValueText!(TYPE, symbol)),
             "Can't get default value of "~TYPE.stringof~"."~symbol~
             ": use PrintDefaultValueInHelp with a function that returns Nullable!string");
 
-        if(result.info.defaultValue is null)    // it's not set through PrintDefaultValueInHelp
-            result.info.defaultValue = () => Nullable!string(defaultValueText!(TYPE, symbol));
+        result.info.defaultValue = () => Nullable!string(defaultValueText!(TYPE, symbol));
     }
 
     return result;
@@ -287,4 +288,36 @@ unittest
     // there is no way to print the default value of these
     assert(defaultValue!"cantFormat".isNull);
     assert(!__traits(compiles, defaultValue!"cantFormatButRequested"));
+}
+
+unittest
+{
+    import argparse.api.argument: NamedArgument, PrintDefaultValueInHelp;
+
+    enum E { a, b }
+
+    // `new NoCTFE` can't be executed by CTFE so the initializers of its members can't be formatted
+    static class NoCTFE
+    {
+        this() { assert(!__ctfe); }
+
+        @(NamedArgument.PrintDefaultValueInHelp(() => Nullable!string("custom"))) E e = E.b;
+        @(NamedArgument.PrintDefaultValueInHelp(() => Nullable!string.init)) E eSuppressed = E.b;
+        @(NamedArgument.PrintDefaultValueInHelp(false)) E eDisabled = E.b;
+        E eNoCustom = E.b;
+    }
+
+    auto defaultValue(string symbol)()
+    {
+        auto get = getMemberArgumentUDA!(NoCTFE, symbol)(Config.init).info.defaultValue;
+        return get is null ? Nullable!string.init : get();
+    }
+
+    // the function passed to PrintDefaultValueInHelp is used instead of formatting the initializer
+    assert(defaultValue!"e" == "custom");
+    assert(defaultValue!"eSuppressed".isNull);
+    assert(defaultValue!"eDisabled".isNull);
+
+    // without it, there is no way to print the default value of the enum member
+    assert(!__traits(compiles, defaultValue!"eNoCustom"));
 }
